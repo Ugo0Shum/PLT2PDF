@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PLT → PDF Converter</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;700;800&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0b0c0f;
+    --surface: #13151a;
+    --border: #1f2229;
+    --accent: #c8f04a;
+    --accent-dim: #9ab836;
+    --text: #e8eaf0;
+    --muted: #5a5f70;
+    --danger: #ff5a5a;
+    --radius: 12px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 20px 80px;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(200,240,74,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(200,240,74,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+  }
+
+  header {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(200,240,74,0.1);
+    border: 1px solid rgba(200,240,74,0.25);
+    color: var(--accent);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 999px;
+    width: fit-content;
+    margin-bottom: 8px;
+  }
+  .badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  h1 {
+    font-size: clamp(2.2rem, 6vw, 3.4rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+  h1 span { color: var(--accent); }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.95rem;
+    font-weight: 400;
+    line-height: 1.6;
+    max-width: 480px;
+    margin-top: 4px;
+  }
+
+  /* Drop zone */
+  .dropzone {
+    background: var(--surface);
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 48px 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .dropzone::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 0%, rgba(200,240,74,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .dropzone:hover, .dropzone.drag-over {
+    border-color: var(--accent);
+    background: #15181f;
+  }
+  .dropzone.drag-over { border-style: solid; }
+
+  .drop-icon {
+    width: 56px; height: 56px;
+    background: rgba(200,240,74,0.08);
+    border: 1px solid rgba(200,240,74,0.2);
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.6rem;
+    transition: transform 0.2s;
+  }
+  .dropzone:hover .drop-icon { transform: translateY(-3px); }
+
+  .drop-label {
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+  .drop-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  .btn-browse {
+    background: var(--accent);
+    color: #0b0c0f;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 22px;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    margin-top: 4px;
+  }
+  .btn-browse:hover { background: #d4f55a; transform: translateY(-1px); }
+  .btn-browse:active { transform: translateY(0); }
+
+  input[type="file"] { display: none; }
+
+  /* Options panel */
+  .options {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    display: none;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .options.visible { display: flex; animation: slideDown 0.25s ease; }
+
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .opt-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .opt-label {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .opt-label span {
+    display: block;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  select, .seg {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.82rem;
+    padding: 8px 12px;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  select:focus, select:hover { border-color: var(--accent); }
+
+  .seg { display: flex; gap: 2px; padding: 3px; }
+  .seg button {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78rem;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .seg button.active {
+    background: var(--accent);
+    color: #0b0c0f;
+    font-weight: 600;
+  }
+
+  .color-row { display: flex; gap: 8px; align-items: center; }
+  input[type="color"] {
+    width: 36px; height: 36px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    padding: 2px;
+  }
+
+  /* File info */
+  .file-info {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: rgba(200,240,74,0.06);
+    border: 1px solid rgba(200,240,74,0.18);
+    border-radius: 10px;
+    padding: 14px 18px;
+    display: none;
+  }
+  .file-info.visible { display: flex; animation: slideDown 0.2s ease; }
+  .file-icon {
+    font-size: 1.5rem;
+    flex-shrink: 0;
+  }
+  .file-meta { flex: 1; }
+  .file-name {
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .file-size {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .btn-remove {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+    flex-shrink: 0;
+  }
+  .btn-remove:hover { color: var(--danger); border-color: var(--danger); }
+
+  /* Convert button */
+  .btn-convert {
+    background: var(--accent);
+    color: #0b0c0f;
+    border: none;
+    border-radius: 10px;
+    padding: 16px 32px;
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+    letter-spacing: 0.01em;
+    box-shadow: 0 0 0 0 rgba(200,240,74,0.4);
+    display: none;
+    width: 100%;
+  }
+  .btn-convert.visible { display: block; animation: slideDown 0.2s ease; }
+  .btn-convert:hover {
+    background: #d4f55a;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(200,240,74,0.2);
+  }
+  .btn-convert:active { transform: translateY(0); }
+  .btn-convert:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+
+  /* Progress */
+  .progress-wrap {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .progress-wrap.visible { display: flex; }
+  .progress-bar {
+    height: 4px;
+    background: var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 999px;
+    width: 0%;
+    transition: width 0.3s ease;
+  }
+  .progress-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* Preview */
+  .preview-wrap {
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .preview-wrap.visible { display: flex; animation: slideDown 0.3s ease; }
+  .preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .preview-title {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  canvas {
+    width: 100%;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: white;
+    display: block;
+  }
+  .btn-dl {
+    background: var(--accent);
+    color: #0b0c0f;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 22px;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    flex-shrink: 0;
+  }
+  .btn-dl:hover { background: #d4f55a; transform: translateY(-1px); }
+
+  /* Error */
+  .error-box {
+    display: none;
+    background: rgba(255,90,90,0.08);
+    border: 1px solid rgba(255,90,90,0.3);
+    border-radius: 10px;
+    padding: 14px 18px;
+    color: var(--danger);
+    font-size: 0.88rem;
+    line-height: 1.5;
+  }
+  .error-box.visible { display: block; }
+
+  footer {
+    margin-top: 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.8;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="badge">HPGL / PLT Converter</div>
+    <h1>PLT <span>→</span> PDF</h1>
+    <p class="subtitle">Convert HPGL plotter files to PDF in your browser — no uploads, no servers, completely local.</p>
+  </header>
+
+  <!-- Drop zone -->
+  <div class="dropzone" id="dropzone">
+    <div class="drop-icon">📄</div>
+    <div class="drop-label">Drop your .PLT file here</div>
+    <div class="drop-sub">HPGL format · any size</div>
+    <button class="btn-browse" onclick="document.getElementById('fileInput').click()">Browse File</button>
+    <input type="file" id="fileInput" accept=".plt,.hpgl,.hgl" />
+  </div>
+
+  <!-- File info -->
+  <div class="file-info" id="fileInfo">
+    <div class="file-icon">🗂</div>
+    <div class="file-meta">
+      <div class="file-name" id="fileName">—</div>
+      <div class="file-size" id="fileSize">—</div>
+    </div>
+    <button class="btn-remove" id="btnRemove">✕ Remove</button>
+  </div>
+
+  <!-- Options -->
+  <div class="options" id="options">
+
+    <div class="opt-row">
+      <div class="opt-label">Page Size<span>Output PDF dimensions</span></div>
+      <select id="pageSize">
+        <option value="a4">A4 (210 × 297 mm)</option>
+        <option value="a3">A3 (297 × 420 mm)</option>
+        <option value="a2">A2 (420 × 594 mm)</option>
+        <option value="a1">A1 (594 × 841 mm)</option>
+        <option value="letter">Letter (8.5 × 11 in)</option>
+        <option value="fit" selected>Fit to Drawing</option>
+      </select>
+    </div>
+
+    <div class="opt-row">
+      <div class="opt-label">Orientation<span>Landscape or Portrait</span></div>
+      <div class="seg" id="orientSeg">
+        <button class="active" data-v="auto">Auto</button>
+        <button data-v="portrait">Portrait</button>
+        <button data-v="landscape">Landscape</button>
+      </div>
+    </div>
+
+    <div class="opt-row">
+      <div class="opt-label">Line Color<span>Override pen colour</span></div>
+      <div class="color-row">
+        <input type="color" id="lineColor" value="#000000" />
+        <select id="colorMode">
+          <option value="black">Force Black</option>
+          <option value="custom">Custom Color</option>
+          <option value="pen">Per-Pen Colors</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="opt-row">
+      <div class="opt-label">Line Weight<span>Stroke multiplier</span></div>
+      <select id="lineWeight">
+        <option value="0.5">Thin (0.5×)</option>
+        <option value="1" selected>Normal (1×)</option>
+        <option value="1.5">Medium (1.5×)</option>
+        <option value="2">Thick (2×)</option>
+      </select>
+    </div>
+
+  </div>
+
+  <!-- Error -->
+  <div class="error-box" id="errorBox"></div>
+
+  <!-- Convert -->
+  <button class="btn-convert" id="btnConvert">Convert to PDF</button>
+
+  <!-- Progress -->
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-label" id="progressLabel">Parsing HPGL…</div>
+  </div>
+
+  <!-- Preview -->
+  <div class="preview-wrap" id="previewWrap">
+    <div class="preview-header">
+      <div class="preview-title">Preview</div>
+      <button class="btn-dl" id="btnDownload">⬇ Download PDF</button>
+    </div>
+    <canvas id="previewCanvas"></canvas>
+  </div>
+
+  <footer>
+    All processing happens locally in your browser.<br>
+    Supports IN, SP, PU, PD, PW, VS, LT, SC, IP, RO commands.
+  </footer>
+
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+let currentFile = null;
+let pdfBlob = null;
+let orientation = 'auto';
+
+// Per-pen default colors (classic HPGL pen assignments)
+const PEN_COLORS = {
+  1: '#000000', 2: '#FF0000', 3: '#00AA00', 4: '#0000FF',
+  5: '#FF00FF', 6: '#00AAAA', 7: '#FFAA00', 8: '#888888',
+};
+
+// ─── DOM refs ─────────────────────────────────────────────────────────────────
+const dropzone     = document.getElementById('dropzone');
+const fileInput    = document.getElementById('fileInput');
+const fileInfo     = document.getElementById('fileInfo');
+const fileName     = document.getElementById('fileName');
+const fileSize     = document.getElementById('fileSize');
+const btnRemove    = document.getElementById('btnRemove');
+const options      = document.getElementById('options');
+const btnConvert   = document.getElementById('btnConvert');
+const progressWrap = document.getElementById('progressWrap');
+const progressFill = document.getElementById('progressFill');
+const progressLabel= document.getElementById('progressLabel');
+const previewWrap  = document.getElementById('previewWrap');
+const previewCanvas= document.getElementById('previewCanvas');
+const btnDownload  = document.getElementById('btnDownload');
+const errorBox     = document.getElementById('errorBox');
+const colorPicker  = document.getElementById('lineColor');
+const colorMode    = document.getElementById('colorMode');
+
+// ─── Drag & Drop ─────────────────────────────────────────────────────────────
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadFile(fileInput.files[0]); });
+
+function loadFile(f) {
+  currentFile = f;
+  pdfBlob = null;
+  fileName.textContent = f.name;
+  fileSize.textContent = formatBytes(f.size) + ' · ' + f.name.split('.').pop().toUpperCase();
+  fileInfo.classList.add('visible');
+  options.classList.add('visible');
+  btnConvert.classList.add('visible');
+  previewWrap.classList.remove('visible');
+  hideError();
+  setProgress(0, '');
+  progressWrap.classList.remove('visible');
+}
+
+btnRemove.addEventListener('click', () => {
+  currentFile = null;
+  fileInput.value = '';
+  fileInfo.classList.remove('visible');
+  options.classList.remove('visible');
+  btnConvert.classList.remove('visible');
+  previewWrap.classList.remove('visible');
+  progressWrap.classList.remove('visible');
+  hideError();
+});
+
+// ─── Orientation segment ──────────────────────────────────────────────────────
+document.getElementById('orientSeg').querySelectorAll('button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.getElementById('orientSeg').querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    orientation = btn.dataset.v;
+  });
+});
+
+// ─── Color mode toggle ────────────────────────────────────────────────────────
+colorMode.addEventListener('change', () => {
+  colorPicker.style.opacity = colorMode.value === 'custom' ? '1' : '0.3';
+  colorPicker.style.pointerEvents = colorMode.value === 'custom' ? 'auto' : 'none';
+});
+colorPicker.style.opacity = '0.3';
+colorPicker.style.pointerEvents = 'none';
+
+// ─── Convert ─────────────────────────────────────────────────────────────────
+btnConvert.addEventListener('click', async () => {
+  if (!currentFile) return;
+  btnConvert.disabled = true;
+  hideError();
+  progressWrap.classList.add('visible');
+  previewWrap.classList.remove('visible');
+  setProgress(5, 'Reading file…');
+
+  try {
+    const text = await readFileText(currentFile);
+    setProgress(20, 'Parsing HPGL commands…');
+    const { paths, bounds } = parseHPGL(text);
+    setProgress(55, 'Rendering drawing…');
+    await sleep(10);
+    const { canvas, scaleX, scaleY, offsetX, offsetY, pageW, pageH } = renderToCanvas(paths, bounds);
+    setProgress(75, 'Building PDF…');
+    await sleep(10);
+    const blob = await buildPDF(paths, bounds);
+    pdfBlob = blob;
+    setProgress(100, 'Done!');
+    await sleep(200);
+    progressWrap.classList.remove('visible');
+
+    // Show preview
+    const ctx = previewCanvas.getContext('2d');
+    previewCanvas.width  = canvas.width;
+    previewCanvas.height = canvas.height;
+    ctx.drawImage(canvas, 0, 0);
+    previewWrap.classList.add('visible');
+  } catch (err) {
+    showError('Error: ' + err.message);
+    progressWrap.classList.remove('visible');
+    console.error(err);
+  }
+  btnConvert.disabled = false;
+});
+
+btnDownload.addEventListener('click', () => {
+  if (!pdfBlob) return;
+  const url = URL.createObjectURL(pdfBlob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = (currentFile.name.replace(/\.[^.]+$/, '') || 'output') + '.pdf';
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+// ─── HPGL Parser ─────────────────────────────────────────────────────────────
+function parseHPGL(src) {
+  // Normalise: handle both "PD x y;" and "PDx y;"
+  const text = src.replace(/\r/g, '').replace(/\n/g, ' ');
+  const paths = [];
+  let curPath = null;
+  let penDown = false;
+  let cx = 0, cy = 0;
+  let activePen = 1;
+  let penWidths = {};
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+
+  // Tokenise into command+args chunks
+  // Commands end at the next uppercase letter pair or semicolon
+  const re = /([A-Z]{2})\s*([^;A-Z]*)/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const cmd  = m[1];
+    const args = m[2].trim();
+    const nums = args.length ? args.split(/[\s,]+/).map(Number).filter(v => !isNaN(v)) : [];
+
+    switch (cmd) {
+      case 'SP': // Select Pen
+        activePen = nums[0] || 0;
+        if (activePen === 0) penDown = false;
+        break;
+
+      case 'PW': // Pen Width
+        if (nums.length >= 1) penWidths[nums[1] !== undefined ? nums[1] : activePen] = nums[0];
+        break;
+
+      case 'PU': // Pen Up
+        penDown = false;
+        if (nums.length >= 2) { cx = nums[0]; cy = nums[1]; }
+        break;
+
+      case 'PD': { // Pen Down
+        penDown = true;
+        if (nums.length >= 2) {
+          // PD can carry coordinate pairs
+          if (!curPath) {
+            curPath = { pen: activePen, points: [{ x: cx, y: cy }] };
+            paths.push(curPath);
+          }
+          for (let i = 0; i + 1 < nums.length; i += 2) {
+            cx = nums[i]; cy = nums[i + 1];
+            curPath.points.push({ x: cx, y: cy });
+            if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
+            if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
+          }
+        } else {
+          // bare PD — just start a path
+          curPath = { pen: activePen, points: [{ x: cx, y: cy }] };
+          paths.push(curPath);
+        }
+        break;
+      }
+
+      case 'PA': // Plot Absolute
+      case 'PR': { // Plot Relative
+        if (nums.length >= 2) {
+          for (let i = 0; i + 1 < nums.length; i += 2) {
+            if (cmd === 'PR') { cx += nums[i]; cy += nums[i + 1]; }
+            else              { cx  = nums[i]; cy  = nums[i + 1]; }
+            if (penDown) {
+              if (!curPath) { curPath = { pen: activePen, points: [] }; paths.push(curPath); }
+              curPath.points.push({ x: cx, y: cy });
+              if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
+              if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
+            }
+          }
+        }
+        break;
+      }
+
+      case 'LT': // Line Type — resets current path so next PD starts fresh
+        curPath = null;
+        break;
+
+      case 'IN': // Initialize
+        break;
+    }
+  }
+
+  // Fallback bounds
+  if (!isFinite(minX)) { minX = 0; minY = 0; maxX = 10000; maxY = 10000; }
+
+  // Recollect bounds from all paths (catches PD-carried coords)
+  paths.forEach(p => p.points.forEach(pt => {
+    if (pt.x < minX) minX = pt.x; if (pt.x > maxX) maxX = pt.x;
+    if (pt.y < minY) minY = pt.y; if (pt.y > maxY) maxY = pt.y;
+  }));
+
+  return { paths, bounds: { minX, minY, maxX, maxY }, penWidths };
+}
+
+// ─── Canvas Render ────────────────────────────────────────────────────────────
+function renderToCanvas(paths, bounds) {
+  const MARGIN = 20;
+  const MAX_W  = 1200;
+
+  const dwg_w = bounds.maxX - bounds.minX || 1;
+  const dwg_h = bounds.maxY - bounds.minY || 1;
+  const aspect = dwg_w / dwg_h;
+
+  let cw, ch;
+  if (aspect >= 1) { cw = MAX_W; ch = Math.round(MAX_W / aspect); }
+  else             { ch = MAX_W; cw = Math.round(MAX_W * aspect); }
+
+  const canvas = document.createElement('canvas');
+  canvas.width  = cw + MARGIN * 2;
+  canvas.height = ch + MARGIN * 2;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const scaleX = cw / dwg_w;
+  const scaleY = ch / dwg_h;
+  const weightMul = parseFloat(document.getElementById('lineWeight').value);
+  const cMode = document.getElementById('colorMode').value;
+
+  const toX = x => (x - bounds.minX) * scaleX + MARGIN;
+  const toY = y => ch - (y - bounds.minY) * scaleY + MARGIN; // flip Y
+
+  for (const path of paths) {
+    if (path.points.length < 2) continue;
+    ctx.beginPath();
+    ctx.moveTo(toX(path.points[0].x), toY(path.points[0].y));
+    for (let i = 1; i < path.points.length; i++) {
+      ctx.lineTo(toX(path.points[i].x), toY(path.points[i].y));
+    }
+    if (cMode === 'pen') {
+      ctx.strokeStyle = PEN_COLORS[path.pen] || '#000000';
+    } else if (cMode === 'custom') {
+      ctx.strokeStyle = colorPicker.value;
+    } else {
+      ctx.strokeStyle = '#000000';
+    }
+    ctx.lineWidth = 0.8 * weightMul;
+    ctx.lineCap  = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+
+  return { canvas, scaleX, scaleY, offsetX: bounds.minX, offsetY: bounds.minY };
+}
+
+// ─── PDF Build ────────────────────────────────────────────────────────────────
+async function buildPDF(paths, bounds) {
+  const { jsPDF } = window.jspdf;
+
+  const pageSizeOpt = document.getElementById('pageSize').value;
+  const weightMul   = parseFloat(document.getElementById('lineWeight').value);
+  const cMode       = document.getElementById('colorMode').value;
+
+  const dwg_w = bounds.maxX - bounds.minX || 1;
+  const dwg_h = bounds.maxY - bounds.minY || 1;
+
+  // HPGL units are typically 25 units per mm (1016 units per inch / 40 units per mm)
+  // Standard: 40 plotter units = 1 mm
+  const UNITS_PER_MM = 40;
+
+  let pageW_mm, pageH_mm;
+
+  if (pageSizeOpt === 'fit') {
+    pageW_mm = Math.ceil(dwg_w / UNITS_PER_MM) + 20;
+    pageH_mm = Math.ceil(dwg_h / UNITS_PER_MM) + 20;
+  } else {
+    const sizes = {
+      a4: [210, 297], a3: [297, 420], a2: [420, 594], a1: [594, 841],
+      letter: [215.9, 279.4],
+    };
+    [pageW_mm, pageH_mm] = sizes[pageSizeOpt];
+  }
+
+  // Determine orientation
+  let ori = orientation;
+  if (ori === 'auto') {
+    ori = dwg_w >= dwg_h ? 'landscape' : 'portrait';
+  }
+  if (ori === 'landscape' && pageW_mm < pageH_mm) {
+    [pageW_mm, pageH_mm] = [pageH_mm, pageW_mm];
+  }
+  if (ori === 'portrait' && pageW_mm > pageH_mm) {
+    [pageW_mm, pageH_mm] = [pageH_mm, pageW_mm];
+  }
+
+  const MARGIN_MM = 10;
+  const usableW = pageW_mm - MARGIN_MM * 2;
+  const usableH = pageH_mm - MARGIN_MM * 2;
+
+  const scaleX = usableW / dwg_w;
+  const scaleY = usableH / dwg_h;
+  const scale  = Math.min(scaleX, scaleY);
+
+  const pdf = new jsPDF({
+    orientation: pageW_mm >= pageH_mm ? 'landscape' : 'portrait',
+    unit: 'mm',
+    format: [pageW_mm, pageH_mm],
+  });
+
+  const toX = x => (x - bounds.minX) * scale + MARGIN_MM;
+  const toY = y => pageH_mm - ((y - bounds.minY) * scale + MARGIN_MM); // flip Y
+
+  for (const path of paths) {
+    if (path.points.length < 2) continue;
+
+    let r = 0, g = 0, b = 0;
+    if (cMode === 'pen') {
+      const hex = PEN_COLORS[path.pen] || '#000000';
+      [r, g, b] = hexToRgb(hex);
+    } else if (cMode === 'custom') {
+      [r, g, b] = hexToRgb(colorPicker.value);
+    }
+
+    pdf.setDrawColor(r, g, b);
+    pdf.setLineWidth(0.18 * weightMul);
+    pdf.setLineCap('round');
+    pdf.setLineJoin('round');
+
+    const pts = path.points.map(pt => [toX(pt.x), toY(pt.y)]);
+    pdf.lines(
+      pts.slice(1).map((pt, i) => [pt[0] - pts[i][0], pt[1] - pts[i][1]]),
+      pts[0][0], pts[0][1],
+      [1, 1], 'S', false
+    );
+  }
+
+  return pdf.output('blob');
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+function hexToRgb(hex) {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return [r, g, b];
+}
+
+function formatBytes(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+  return (n / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+function readFileText(f) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => res(fr.result);
+    fr.onerror = rej;
+    fr.readAsText(f);
+  });
+}
+
+function setProgress(pct, label) {
+  progressFill.style.width = pct + '%';
+  if (label) progressLabel.textContent = label;
+}
+
+function showError(msg) {
+  errorBox.textContent = msg;
+  errorBox.classList.add('visible');
+}
+
+function hideError() {
+  errorBox.classList.remove('visible');
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+</script>
+</body>
+</html>
