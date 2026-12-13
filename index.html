@@ -679,38 +679,39 @@ function parseHPGL(src) {
     const nums = args.length ? args.split(/[\s,]+/).map(Number).filter(v => !isNaN(v)) : [];
 
     switch (cmd) {
-      case 'SP': // Select Pen
+      case 'SP': // Select Pen — pen 0 means park pen (lift)
         activePen = nums[0] || 0;
-        if (activePen === 0) penDown = false;
+        if (activePen === 0) { penDown = false; curPath = null; }
         break;
 
       case 'PW': // Pen Width
         if (nums.length >= 1) penWidths[nums[1] !== undefined ? nums[1] : activePen] = nums[0];
         break;
 
-      case 'PU': // Pen Up
+      case 'PU': // Pen Up — always break the current path
         penDown = false;
-        if (nums.length >= 2) { cx = nums[0]; cy = nums[1]; }
+        curPath = null;
+        // PU can also carry coordinates to move to
+        if (nums.length >= 2) {
+          for (let i = 0; i + 1 < nums.length; i += 2) {
+            cx = nums[i]; cy = nums[i + 1];
+          }
+        }
         break;
 
-      case 'PD': { // Pen Down
+      case 'PD': { // Pen Down — start a new path segment from current position
         penDown = true;
+        // Always start a fresh path anchored at the current pen position
+        curPath = { pen: activePen, points: [{ x: cx, y: cy }] };
+        paths.push(curPath);
+        // PD can carry immediate coordinate pairs to draw to
         if (nums.length >= 2) {
-          // PD can carry coordinate pairs
-          if (!curPath) {
-            curPath = { pen: activePen, points: [{ x: cx, y: cy }] };
-            paths.push(curPath);
-          }
           for (let i = 0; i + 1 < nums.length; i += 2) {
             cx = nums[i]; cy = nums[i + 1];
             curPath.points.push({ x: cx, y: cy });
             if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
             if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
           }
-        } else {
-          // bare PD — just start a path
-          curPath = { pen: activePen, points: [{ x: cx, y: cy }] };
-          paths.push(curPath);
         }
         break;
       }
@@ -732,8 +733,9 @@ function parseHPGL(src) {
         break;
       }
 
-      case 'LT': // Line Type — resets current path so next PD starts fresh
+      case 'LT': // Line Type — always ends current stroke; next PD starts fresh
         curPath = null;
+        penDown = false;
         break;
 
       case 'IN': // Initialize
@@ -859,30 +861,39 @@ async function buildPDF(paths, bounds) {
   });
 
   const toX = x => (x - bounds.minX) * scale + MARGIN_MM;
-  const toY = y => pageH_mm - ((y - bounds.minY) * scale + MARGIN_MM); // flip Y
+  const toY = y => pageH_mm - ((y - bounds.minY) * scale + MARGIN_MM); // flip Y (HPGL Y-up -> PDF Y-down)
 
-  for (const path of paths) {
-    if (path.points.length < 2) continue;
+  pdf.setLineWidth(0.18 * weightMul);
+  pdf.setLineCap('round');
+  pdf.setLineJoin('round');
+
+  // Use explicit moveTo/lineTo/stroke instead of pdf.lines().
+  // pdf.lines() in jsPDF 2.x leaves the path open between calls, which
+  // causes the renderer to connect the end of one segment to the start of
+  // the next with a diagonal line across the drawing.
+  let lastR = -1, lastG = -1, lastB = -1;
+
+  for (const seg of paths) {
+    if (seg.points.length < 2) continue;
 
     let r = 0, g = 0, b = 0;
     if (cMode === 'pen') {
-      const hex = PEN_COLORS[path.pen] || '#000000';
-      [r, g, b] = hexToRgb(hex);
+      [r, g, b] = hexToRgb(PEN_COLORS[seg.pen] || '#000000');
     } else if (cMode === 'custom') {
       [r, g, b] = hexToRgb(colorPicker.value);
     }
+    if (r !== lastR || g !== lastG || b !== lastB) {
+      pdf.setDrawColor(r, g, b);
+      lastR = r; lastG = g; lastB = b;
+    }
 
-    pdf.setDrawColor(r, g, b);
-    pdf.setLineWidth(0.18 * weightMul);
-    pdf.setLineCap('round');
-    pdf.setLineJoin('round');
-
-    const pts = path.points.map(pt => [toX(pt.x), toY(pt.y)]);
-    pdf.lines(
-      pts.slice(1).map((pt, i) => [pt[0] - pts[i][0], pt[1] - pts[i][1]]),
-      pts[0][0], pts[0][1],
-      [1, 1], 'S', false
-    );
+    // Each segment is an isolated subpath: moveTo starts it, stroke() ends and
+    // clears it so nothing bleeds into the next segment.
+    pdf.moveTo(toX(seg.points[0].x), toY(seg.points[0].y));
+    for (let i = 1; i < seg.points.length; i++) {
+      pdf.lineTo(toX(seg.points[i].x), toY(seg.points[i].y));
+    }
+    pdf.stroke();
   }
 
   return pdf.output('blob');
