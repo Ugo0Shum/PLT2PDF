@@ -4,526 +4,934 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>PLT → PDF Converter</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
-  :root {
-    --bg: #0b0c0f;
-    --surface: #13151a;
-    --border: #1f2229;
-    --accent: #c8f04a;
-    --accent-dim: #9ab836;
-    --text: #e8eaf0;
-    --muted: #5a5f70;
-    --danger: #ff5a5a;
-    --radius: 12px;
-  }
+/* ── MD3 Design Tokens (Dark Scheme) ─────────────────────────────────────── */
+:root {
+  /* Primary – Blue */
+  --md-primary:              #ADC6FF;
+  --md-on-primary:           #002E6B;
+  --md-primary-container:    #00439A;
+  --md-on-primary-container: #DAE2FF;
 
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  /* Secondary */
+  --md-secondary:            #BCC5DC;
+  --md-on-secondary:         #262F42;
+  --md-secondary-container:  #3C4559;
+  --md-on-secondary-cont:    #D8E2F9;
 
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'Syne', sans-serif;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 48px 20px 80px;
-    overflow-x: hidden;
-  }
-
-  /* Background grid */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    background-image:
-      linear-gradient(rgba(200,240,74,0.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(200,240,74,0.03) 1px, transparent 1px);
-    background-size: 40px 40px;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .wrap {
-    position: relative;
-    z-index: 1;
-    width: 100%;
-    max-width: 720px;
-    display: flex;
-    flex-direction: column;
-    gap: 32px;
-  }
-
-  header {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: rgba(200,240,74,0.1);
-    border: 1px solid rgba(200,240,74,0.25);
-    color: var(--accent);
-    font-family: 'DM Mono', monospace;
-    font-size: 11px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    padding: 4px 10px;
-    border-radius: 999px;
-    width: fit-content;
-    margin-bottom: 8px;
-  }
-  .badge::before {
-    content: '';
-    width: 6px; height: 6px;
-    background: var(--accent);
-    border-radius: 50%;
-    animation: pulse 2s infinite;
-  }
-  @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.3; }
-  }
-
-  h1 {
-    font-size: clamp(2.2rem, 6vw, 3.4rem);
-    font-weight: 800;
-    line-height: 1.05;
-    letter-spacing: -0.02em;
-  }
-  h1 span { color: var(--accent); }
-
-  .subtitle {
-    color: var(--muted);
-    font-size: 0.95rem;
-    font-weight: 400;
-    line-height: 1.6;
-    max-width: 480px;
-    margin-top: 4px;
-  }
-
-  /* Drop zone */
-  .dropzone {
-    background: var(--surface);
-    border: 2px dashed var(--border);
-    border-radius: var(--radius);
-    padding: 48px 32px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 14px;
-    cursor: pointer;
-    transition: border-color 0.2s, background 0.2s;
-    text-align: center;
-    position: relative;
-    overflow: hidden;
-  }
-  .dropzone::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(ellipse at 50% 0%, rgba(200,240,74,0.06) 0%, transparent 70%);
-    pointer-events: none;
-  }
-  .dropzone:hover, .dropzone.drag-over {
-    border-color: var(--accent);
-    background: #15181f;
-  }
-  .dropzone.drag-over { border-style: solid; }
-
-  .drop-icon {
-    width: 56px; height: 56px;
-    background: rgba(200,240,74,0.08);
-    border: 1px solid rgba(200,240,74,0.2);
-    border-radius: 14px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 1.6rem;
-    transition: transform 0.2s;
-  }
-  .dropzone:hover .drop-icon { transform: translateY(-3px); }
-
-  .drop-label {
-    font-size: 1.05rem;
-    font-weight: 700;
-  }
-  .drop-sub {
-    font-family: 'DM Mono', monospace;
-    font-size: 0.78rem;
-    color: var(--muted);
-    letter-spacing: 0.05em;
-  }
-
-  .btn-browse {
-    background: var(--accent);
-    color: #0b0c0f;
-    border: none;
-    border-radius: 8px;
-    padding: 10px 22px;
-    font-family: 'Syne', sans-serif;
-    font-size: 0.9rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: background 0.15s, transform 0.1s;
-    margin-top: 4px;
-  }
-  .btn-browse:hover { background: #d4f55a; transform: translateY(-1px); }
-  .btn-browse:active { transform: translateY(0); }
-
-  input[type="file"] { display: none; }
-
-  /* Options panel */
-  .options {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 24px;
-    display: none;
-    flex-direction: column;
-    gap: 20px;
-  }
-  .options.visible { display: flex; animation: slideDown 0.25s ease; }
-
-  @keyframes slideDown {
-    from { opacity: 0; transform: translateY(-8px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-
-  .opt-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  .opt-label {
-    font-size: 0.88rem;
-    font-weight: 700;
-    color: var(--text);
-  }
-  .opt-label span {
-    display: block;
-    font-family: 'DM Mono', monospace;
-    font-size: 0.75rem;
-    font-weight: 400;
-    color: var(--muted);
-    margin-top: 2px;
-  }
-
-  select, .seg {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: var(--text);
-    font-family: 'DM Mono', monospace;
-    font-size: 0.82rem;
-    padding: 8px 12px;
-    cursor: pointer;
-    outline: none;
-    transition: border-color 0.15s;
-  }
-  select:focus, select:hover { border-color: var(--accent); }
-
-  .seg { display: flex; gap: 2px; padding: 3px; }
-  .seg button {
-    background: transparent;
-    border: none;
-    color: var(--muted);
-    font-family: 'DM Mono', monospace;
-    font-size: 0.78rem;
-    padding: 6px 14px;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s;
-  }
-  .seg button.active {
-    background: var(--accent);
-    color: #0b0c0f;
-    font-weight: 600;
-  }
-
-  .color-row { display: flex; gap: 8px; align-items: center; }
-  input[type="color"] {
-    width: 36px; height: 36px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: transparent;
-    cursor: pointer;
-    padding: 2px;
-  }
-
-  /* File info */
-  .file-info {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    background: rgba(200,240,74,0.06);
-    border: 1px solid rgba(200,240,74,0.18);
-    border-radius: 10px;
-    padding: 14px 18px;
-    display: none;
-  }
-  .file-info.visible { display: flex; animation: slideDown 0.2s ease; }
-  .file-icon {
-    font-size: 1.5rem;
-    flex-shrink: 0;
-  }
-  .file-meta { flex: 1; }
-  .file-name {
-    font-weight: 700;
-    font-size: 0.95rem;
-    color: var(--accent);
-    word-break: break-all;
-  }
-  .file-size {
-    font-family: 'DM Mono', monospace;
-    font-size: 0.75rem;
-    color: var(--muted);
-    margin-top: 2px;
-  }
-  .btn-remove {
-    background: none;
-    border: 1px solid var(--border);
-    color: var(--muted);
-    border-radius: 6px;
-    padding: 6px 10px;
-    font-size: 0.8rem;
-    cursor: pointer;
-    transition: color 0.15s, border-color 0.15s;
-    flex-shrink: 0;
-  }
-  .btn-remove:hover { color: var(--danger); border-color: var(--danger); }
-
-  /* Convert button */
-  .btn-convert {
-    background: var(--accent);
-    color: #0b0c0f;
-    border: none;
-    border-radius: 10px;
-    padding: 16px 32px;
-    font-family: 'Syne', sans-serif;
-    font-size: 1rem;
-    font-weight: 800;
-    cursor: pointer;
-    transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
-    letter-spacing: 0.01em;
-    box-shadow: 0 0 0 0 rgba(200,240,74,0.4);
-    display: none;
-    width: 100%;
-  }
-  .btn-convert.visible { display: block; animation: slideDown 0.2s ease; }
-  .btn-convert:hover {
-    background: #d4f55a;
-    transform: translateY(-2px);
-    box-shadow: 0 8px 30px rgba(200,240,74,0.2);
-  }
-  .btn-convert:active { transform: translateY(0); }
-  .btn-convert:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-    transform: none;
-    box-shadow: none;
-  }
-
-  /* Progress */
-  .progress-wrap {
-    display: none;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .progress-wrap.visible { display: flex; }
-  .progress-bar {
-    height: 4px;
-    background: var(--border);
-    border-radius: 999px;
-    overflow: hidden;
-  }
-  .progress-fill {
-    height: 100%;
-    background: var(--accent);
-    border-radius: 999px;
-    width: 0%;
-    transition: width 0.3s ease;
-  }
-  .progress-label {
-    font-family: 'DM Mono', monospace;
-    font-size: 0.78rem;
-    color: var(--muted);
-    text-align: center;
-  }
-
-  /* Preview */
-  .preview-wrap {
-    display: none;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .preview-wrap.visible { display: flex; animation: slideDown 0.3s ease; }
-  .preview-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .preview-title {
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-  }
-  canvas {
-    width: 100%;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: white;
-    display: block;
-  }
-  .btn-dl {
-    background: var(--accent);
-    color: #0b0c0f;
-    border: none;
-    border-radius: 8px;
-    padding: 10px 22px;
-    font-family: 'Syne', sans-serif;
-    font-size: 0.9rem;
-    font-weight: 800;
-    cursor: pointer;
-    transition: background 0.15s, transform 0.1s;
-    flex-shrink: 0;
-  }
-  .btn-dl:hover { background: #d4f55a; transform: translateY(-1px); }
+  /* Tertiary */
+  --md-tertiary:             #DDB8F2;
+  --md-on-tertiary:          #3D1F57;
+  --md-tertiary-container:   #553870;
+  --md-on-tertiary-cont:     #F4D6FF;
 
   /* Error */
-  .error-box {
-    display: none;
-    background: rgba(255,90,90,0.08);
-    border: 1px solid rgba(255,90,90,0.3);
-    border-radius: 10px;
-    padding: 14px 18px;
-    color: var(--danger);
-    font-size: 0.88rem;
-    line-height: 1.5;
-  }
-  .error-box.visible { display: block; }
+  --md-error:                #FFB4AB;
+  --md-on-error:             #690005;
+  --md-error-container:      #93000A;
+  --md-on-error-container:   #FFB4AB;
 
-  footer {
-    margin-top: 16px;
-    font-family: 'DM Mono', monospace;
-    font-size: 0.72rem;
-    color: var(--muted);
-    text-align: center;
-    line-height: 1.8;
-  }
+  /* Surface */
+  --md-background:           #1A1B1E;
+  --md-on-background:        #E3E2E6;
+  --md-surface:              #1A1B1E;
+  --md-on-surface:           #E3E2E6;
+  --md-surface-variant:      #44474F;
+  --md-on-surface-variant:   #C4C6D0;
+  --md-outline:              #8E9099;
+  --md-outline-variant:      #44474F;
+
+  /* Surface containers (elevation layers) */
+  --md-surf-lowest:          #0F1013;
+  --md-surf-low:             #22232A;
+  --md-surf-container:       #26272E;
+  --md-surf-high:            #313239;
+  --md-surf-highest:         #3C3D44;
+
+  /* Scrim / overlay */
+  --md-scrim:                rgba(0,0,0,0.32);
+
+  /* MD3 Shape tokens */
+  --md-shape-xs:             4px;
+  --md-shape-sm:             8px;
+  --md-shape-md:             12px;
+  --md-shape-lg:             16px;
+  --md-shape-xl:             28px;
+  --md-shape-full:           9999px;
+
+  /* Motion */
+  --md-easing-standard:      cubic-bezier(0.2, 0, 0, 1);
+  --md-easing-emphasized:    cubic-bezier(0.2, 0, 0, 1);
+  --md-dur-short:            200ms;
+  --md-dur-medium:           300ms;
+  --md-dur-long:             400ms;
+}
+
+/* ── Reset ───────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+input[type="file"] { display: none; }
+
+/* ── Base ────────────────────────────────────────────────────────────────── */
+body {
+  background: var(--md-background);
+  color: var(--md-on-background);
+  font-family: 'Roboto', sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 80px;
+}
+
+/* ── Top App Bar (MD3 Small) ─────────────────────────────────────────────── */
+.top-app-bar {
+  width: 100%;
+  background: var(--md-surf-low);
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 24px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  /* MD3 elevation 2 tonal surface */
+  box-shadow: 0 1px 0 0 var(--md-outline-variant);
+}
+.top-app-bar .app-icon {
+  width: 40px; height: 40px;
+  background: var(--md-primary-container);
+  border-radius: var(--md-shape-sm);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.top-app-bar .app-icon .material-symbols-rounded {
+  color: var(--md-on-primary-container);
+  font-size: 22px;
+}
+.top-app-bar .app-title {
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--md-on-surface);
+  flex: 1;
+}
+.top-app-bar .app-subtitle {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  background: var(--md-surf-highest);
+  padding: 4px 12px;
+  border-radius: var(--md-shape-full);
+}
+
+/* ── Page scaffold ───────────────────────────────────────────────────────── */
+.page {
+  width: 100%;
+  max-width: 680px;
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ── MD3 Card ────────────────────────────────────────────────────────────── */
+.md-card {
+  background: var(--md-surf-container);
+  border-radius: var(--md-shape-xl);
+  overflow: hidden;
+}
+.md-card.elevated {
+  background: var(--md-surf-low);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3), 0 4px 8px rgba(0,0,0,0.15);
+}
+.md-card.outlined {
+  background: var(--md-surf-container);
+  border: 1px solid var(--md-outline-variant);
+  box-shadow: none;
+}
+
+/* ── Drop Zone Card ──────────────────────────────────────────────────────── */
+.dropzone-card {
+  background: var(--md-surf-low);
+  border-radius: var(--md-shape-xl);
+  border: 2px dashed var(--md-outline);
+  cursor: pointer;
+  transition:
+    border-color var(--md-dur-short) var(--md-easing-standard),
+    background var(--md-dur-short) var(--md-easing-standard);
+  position: relative;
+  overflow: hidden;
+}
+.dropzone-card:hover { border-color: var(--md-primary); background: var(--md-surf-container); }
+.dropzone-card.drag-over {
+  border-color: var(--md-primary);
+  border-style: solid;
+  background: color-mix(in srgb, var(--md-primary) 8%, var(--md-surf-container));
+}
+/* State layer */
+.dropzone-card::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: var(--md-primary);
+  opacity: 0;
+  transition: opacity var(--md-dur-short) var(--md-easing-standard);
+  pointer-events: none;
+  border-radius: inherit;
+}
+.dropzone-card:hover::before { opacity: 0.05; }
+.dropzone-card.drag-over::before { opacity: 0.08; }
+
+.dropzone-inner {
+  padding: 40px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.dz-icon-wrap {
+  width: 72px; height: 72px;
+  background: var(--md-primary-container);
+  border-radius: var(--md-shape-xl);
+  display: flex; align-items: center; justify-content: center;
+  transition: transform var(--md-dur-medium) var(--md-easing-emphasized);
+}
+.dropzone-card:hover .dz-icon-wrap { transform: translateY(-4px); }
+.dz-icon-wrap .material-symbols-rounded {
+  font-size: 32px;
+  color: var(--md-on-primary-container);
+}
+
+.dz-headline {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--md-on-surface);
+  line-height: 1.4;
+}
+.dz-support {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+  font-family: 'Roboto Mono', monospace;
+  letter-spacing: 0.4px;
+}
+
+/* ── MD3 Filled Button ───────────────────────────────────────────────────── */
+.md-btn-filled {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  border: none;
+  border-radius: var(--md-shape-full);
+  height: 40px;
+  padding: 0 24px;
+  font-family: 'Roboto', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: box-shadow var(--md-dur-short) var(--md-easing-standard);
+  text-decoration: none;
+}
+.md-btn-filled::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity var(--md-dur-short) var(--md-easing-standard);
+}
+.md-btn-filled:hover { box-shadow: 0 1px 2px rgba(0,0,0,0.3), 0 2px 6px rgba(0,0,0,0.15); }
+.md-btn-filled:hover::before { opacity: 0.08; }
+.md-btn-filled:active::before { opacity: 0.12; }
+.md-btn-filled:disabled {
+  background: rgba(227,226,230,0.12);
+  color: rgba(227,226,230,0.38);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.md-btn-filled .material-symbols-rounded { font-size: 18px; }
+
+/* ── MD3 Tonal Button ────────────────────────────────────────────────────── */
+.md-btn-tonal {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-cont);
+  border: none;
+  border-radius: var(--md-shape-full);
+  height: 40px;
+  padding: 0 24px;
+  font-family: 'Roboto', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: box-shadow var(--md-dur-short) var(--md-easing-standard);
+}
+.md-btn-tonal::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity var(--md-dur-short);
+}
+.md-btn-tonal:hover { box-shadow: 0 1px 2px rgba(0,0,0,0.3), 0 2px 6px rgba(0,0,0,0.15); }
+.md-btn-tonal:hover::before { opacity: 0.08; }
+.md-btn-tonal .material-symbols-rounded { font-size: 18px; }
+
+/* ── MD3 Text Button ─────────────────────────────────────────────────────── */
+.md-btn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  color: var(--md-primary);
+  border: none;
+  border-radius: var(--md-shape-full);
+  height: 40px;
+  padding: 0 12px;
+  font-family: 'Roboto', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+.md-btn-text::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity var(--md-dur-short);
+}
+.md-btn-text:hover::before { opacity: 0.08; }
+.md-btn-text.danger { color: var(--md-error); }
+.md-btn-text .material-symbols-rounded { font-size: 18px; }
+
+/* ── File chip (after load) ──────────────────────────────────────────────── */
+.file-chip {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  background: var(--md-surf-high);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-lg);
+  padding: 12px 16px;
+  animation: fadeSlide var(--md-dur-medium) var(--md-easing-emphasized);
+}
+.file-chip.visible { display: flex; }
+.file-chip-icon {
+  width: 40px; height: 40px;
+  background: var(--md-primary-container);
+  border-radius: var(--md-shape-sm);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.file-chip-icon .material-symbols-rounded {
+  color: var(--md-on-primary-container);
+  font-size: 20px;
+}
+.file-chip-meta { flex: 1; min-width: 0; }
+.file-chip-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--md-on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-chip-size {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+  font-family: 'Roboto Mono', monospace;
+  margin-top: 1px;
+}
+
+/* ── Options Card ────────────────────────────────────────────────────────── */
+.options-card {
+  display: none;
+  flex-direction: column;
+  background: var(--md-surf-container);
+  border-radius: var(--md-shape-xl);
+  overflow: hidden;
+  animation: fadeSlide var(--md-dur-medium) var(--md-easing-emphasized);
+}
+.options-card.visible { display: flex; }
+
+.options-header {
+  padding: 16px 20px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.options-header .material-symbols-rounded {
+  font-size: 20px;
+  color: var(--md-primary);
+}
+.options-header-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--md-on-surface);
+  letter-spacing: 0.1px;
+}
+
+.options-body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Each option row */
+.opt-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--md-outline-variant);
+  flex-wrap: wrap;
+}
+.opt-item:last-child { border-bottom: none; }
+
+.opt-labels { flex: 1; min-width: 120px; }
+.opt-label-main {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--md-on-surface);
+}
+.opt-label-sub {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+  margin-top: 1px;
+}
+
+/* MD3 Outlined Select */
+.md-select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.md-select {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--md-outline);
+  border-radius: var(--md-shape-xs);
+  color: var(--md-on-surface);
+  font-family: 'Roboto', sans-serif;
+  font-size: 14px;
+  height: 40px;
+  padding: 0 36px 0 16px;
+  cursor: pointer;
+  outline: none;
+  transition: border-color var(--md-dur-short);
+  min-width: 180px;
+}
+.md-select:focus, .md-select:hover { border-color: var(--md-primary); border-width: 2px; }
+.md-select option { background: var(--md-surf-high); }
+.md-select-arrow {
+  position: absolute;
+  right: 10px;
+  color: var(--md-on-surface-variant);
+  pointer-events: none;
+  font-size: 20px;
+}
+
+/* MD3 Segmented Button — no shifting icons, pure highlight selection */
+.md-segmented {
+  display: inline-flex;
+  border: 1px solid var(--md-outline);
+  border-radius: var(--md-shape-full);
+  overflow: hidden;
+  height: 40px;
+}
+.md-seg-btn {
+  flex: 1;
+  min-width: 88px;
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--md-outline);
+  color: var(--md-on-surface-variant);
+  font-family: 'Roboto', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 0 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  position: relative;
+  overflow: hidden;
+  transition:
+    background var(--md-dur-short) var(--md-easing-standard),
+    color var(--md-dur-short) var(--md-easing-standard);
+}
+.md-seg-btn:last-child { border-right: none; }
+/* No icon shown at all — selection is purely a background fill */
+.md-seg-btn .material-symbols-rounded { display: none; }
+.md-seg-btn.active {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-cont);
+  font-weight: 600;
+}
+.md-seg-btn::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity var(--md-dur-short);
+}
+.md-seg-btn:hover::before { opacity: 0.08; }
+
+/* Color controls */
+.color-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.md-color-swatch {
+  width: 40px; height: 40px;
+  border: 1px solid var(--md-outline);
+  border-radius: var(--md-shape-xs);
+  background: transparent;
+  cursor: pointer;
+  padding: 3px;
+  transition: border-color var(--md-dur-short);
+}
+.md-color-swatch:hover { border-color: var(--md-primary); }
+
+/* ── Error banner ────────────────────────────────────────────────────────── */
+.error-banner {
+  display: none;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+  border-radius: var(--md-shape-lg);
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  animation: fadeSlide var(--md-dur-short) var(--md-easing-standard);
+}
+.error-banner.visible { display: flex; }
+.error-banner .material-symbols-rounded { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
+
+/* ── Convert button row ──────────────────────────────────────────────────── */
+.convert-row {
+  display: none;
+  animation: fadeSlide var(--md-dur-medium) var(--md-easing-emphasized);
+}
+.convert-row.visible { display: flex; }
+#btnConvert {
+  width: 100%;
+  height: 56px;
+  font-size: 16px;
+  letter-spacing: 0.15px;
+  border-radius: var(--md-shape-xl);
+  justify-content: center;
+}
+
+/* ── MD3 Linear Progress ─────────────────────────────────────────────────── */
+.progress-card {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--md-surf-container);
+  border-radius: var(--md-shape-lg);
+  padding: 16px 20px;
+  animation: fadeSlide var(--md-dur-short) var(--md-easing-standard);
+}
+.progress-card.visible { display: flex; }
+.progress-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.progress-step {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--md-on-surface);
+}
+.progress-pct {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+  font-family: 'Roboto Mono', monospace;
+}
+.md-linear-progress {
+  height: 4px;
+  background: var(--md-surf-highest);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.md-linear-track {
+  height: 100%;
+  background: var(--md-primary);
+  border-radius: 2px;
+  width: 0%;
+  transition: width 0.35s var(--md-easing-standard);
+}
+
+/* ── Preview card ────────────────────────────────────────────────────────── */
+.preview-card {
+  display: none;
+  flex-direction: column;
+  background: var(--md-surf-container);
+  border-radius: var(--md-shape-xl);
+  overflow: hidden;
+  animation: fadeSlide var(--md-dur-long) var(--md-easing-emphasized);
+}
+.preview-card.visible { display: flex; }
+
+.preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px 12px 20px;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.preview-toolbar-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--md-on-surface);
+}
+.preview-toolbar-title .material-symbols-rounded {
+  font-size: 20px;
+  color: var(--md-primary);
+}
+.preview-canvas-wrap {
+  padding: 0;
+  background: #fff;
+}
+#previewCanvas {
+  width: 100%;
+  display: block;
+}
+
+/* ── Footer ──────────────────────────────────────────────────────────────── */
+.page-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0 0;
+}
+.footer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.footer-row .material-symbols-rounded {
+  font-size: 14px;
+  color: var(--md-on-surface-variant);
+}
+.footer-row span, .footer-row a {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+  letter-spacing: 0.3px;
+  text-decoration: none;
+}
+.footer-row a:hover { text-decoration: underline; color: var(--md-primary); }
+.footer-divider {
+  width: 3px; height: 3px;
+  background: var(--md-outline);
+  border-radius: 50%;
+}
+.footer-sep {
+  width: 40px;
+  height: 1px;
+  background: var(--md-outline-variant);
+  border-radius: 1px;
+}
+
+/* ── Light scheme overrides (toggled via body.light) ────────────────────── */
+body.light {
+  --md-primary:              #275EA7;
+  --md-on-primary:           #FFFFFF;
+  --md-primary-container:    #D8E2FF;
+  --md-on-primary-container: #001A41;
+
+  --md-secondary:            #565F71;
+  --md-on-secondary:         #FFFFFF;
+  --md-secondary-container:  #DAE2F9;
+  --md-on-secondary-cont:    #131C2C;
+
+  --md-tertiary:             #705574;
+  --md-on-tertiary:          #FFFFFF;
+  --md-tertiary-container:   #FAD8FD;
+  --md-on-tertiary-cont:     #28132D;
+
+  --md-error:                #BA1A1A;
+  --md-on-error:             #FFFFFF;
+  --md-error-container:      #FFDAD6;
+  --md-on-error-container:   #410002;
+
+  --md-background:           #FAFAFA;
+  --md-on-background:        #1A1B1E;
+  --md-surface:              #FAFAFA;
+  --md-on-surface:           #1A1B1E;
+  --md-surface-variant:      #E1E2EC;
+  --md-on-surface-variant:   #44474F;
+  --md-outline:              #74777F;
+  --md-outline-variant:      #C4C6D0;
+
+  --md-surf-lowest:          #FFFFFF;
+  --md-surf-low:             #F1F3FB;
+  --md-surf-container:       #ECEEF5;
+  --md-surf-high:            #E6E8EF;
+  --md-surf-highest:         #E0E2E9;
+  --md-scrim:                rgba(0,0,0,0.32);
+}
+
+/* Theme toggle button */
+.theme-toggle {
+  width: 40px; height: 40px;
+  background: transparent;
+  border: none;
+  border-radius: var(--md-shape-full);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  color: var(--md-on-surface-variant);
+  flex-shrink: 0;
+  position: relative;
+  overflow: hidden;
+  transition: color var(--md-dur-short);
+}
+.theme-toggle::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity var(--md-dur-short);
+  border-radius: inherit;
+}
+.theme-toggle:hover::before { opacity: 0.08; }
+.theme-toggle .material-symbols-rounded { font-size: 22px; }
+
+/* ── Animations ──────────────────────────────────────────────────────────── */
+@keyframes fadeSlide {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+@media (max-width: 480px) {
+  .top-app-bar .app-subtitle { display: none; }
+  .opt-item { flex-direction: column; align-items: flex-start; }
+  .md-select { min-width: 100%; }
+  .md-segmented { width: 100%; }
+}
 </style>
 </head>
 <body>
-<div class="wrap">
 
-  <header>
-    <div class="badge">HPGL / PLT Converter</div>
-    <h1>PLT <span>→</span> PDF</h1>
-    <p class="subtitle">Convert HPGL plotter files to PDF in your browser — no uploads, no servers, completely local.</p>
-  </header>
+<!-- Top App Bar -->
+<header class="top-app-bar">
+  <div class="app-icon">
+    <span class="material-symbols-rounded">description</span>
+  </div>
+  <h1 class="app-title">PLT to PDF</h1>
+  <span class="app-subtitle">HPGL Converter</span>
+  <button class="theme-toggle" id="themeToggle" title="Toggle light / dark mode" aria-label="Toggle colour scheme">
+    <span class="material-symbols-rounded" id="themeIcon">light_mode</span>
+  </button>
+</header>
+
+<!-- Page body -->
+<main class="page">
 
   <!-- Drop zone -->
-  <div class="dropzone" id="dropzone">
-    <div class="drop-icon">📄</div>
-    <div class="drop-label">Drop your .PLT file here</div>
-    <div class="drop-sub">HPGL format · any size</div>
-    <button class="btn-browse" onclick="document.getElementById('fileInput').click()">Browse File</button>
+  <div class="dropzone-card" id="dropzone">
+    <div class="dropzone-inner">
+      <div class="dz-icon-wrap">
+        <span class="material-symbols-rounded">upload_file</span>
+      </div>
+      <p class="dz-headline">Drop your PLT file here</p>
+      <p class="dz-support">.plt · .hpgl · HPGL format</p>
+      <button class="md-btn-filled" onclick="document.getElementById('fileInput').click()">
+        <span class="material-symbols-rounded">folder_open</span>
+        Browse file
+      </button>
+    </div>
     <input type="file" id="fileInput" accept=".plt,.hpgl,.hgl" />
   </div>
 
-  <!-- File info -->
-  <div class="file-info" id="fileInfo">
-    <div class="file-icon">🗂</div>
-    <div class="file-meta">
-      <div class="file-name" id="fileName">—</div>
-      <div class="file-size" id="fileSize">—</div>
+  <!-- File chip -->
+  <div class="file-chip" id="fileInfo">
+    <div class="file-chip-icon">
+      <span class="material-symbols-rounded">draft</span>
     </div>
-    <button class="btn-remove" id="btnRemove">✕ Remove</button>
+    <div class="file-chip-meta">
+      <div class="file-chip-name" id="fileName">—</div>
+      <div class="file-chip-size" id="fileSize">—</div>
+    </div>
+    <button class="md-btn-text danger" id="btnRemove">
+      <span class="material-symbols-rounded">close</span>
+      Remove
+    </button>
   </div>
 
-  <!-- Options -->
-  <div class="options" id="options">
-
-    <div class="opt-row">
-      <div class="opt-label">Page Size<span>Output PDF dimensions</span></div>
-      <select id="pageSize">
-        <option value="a4">A4 (210 × 297 mm)</option>
-        <option value="a3">A3 (297 × 420 mm)</option>
-        <option value="a2">A2 (420 × 594 mm)</option>
-        <option value="a1">A1 (594 × 841 mm)</option>
-        <option value="letter">Letter (8.5 × 11 in)</option>
-        <option value="fit" selected>Fit to Drawing</option>
-      </select>
+  <!-- Options card -->
+  <div class="options-card" id="options">
+    <div class="options-header">
+      <span class="material-symbols-rounded">tune</span>
+      <span class="options-header-title">Conversion settings</span>
     </div>
+    <div class="options-body">
 
-    <div class="opt-row">
-      <div class="opt-label">Orientation<span>Landscape or Portrait</span></div>
-      <div class="seg" id="orientSeg">
-        <button class="active" data-v="auto">Auto</button>
-        <button data-v="portrait">Portrait</button>
-        <button data-v="landscape">Landscape</button>
+      <!-- Page size -->
+      <div class="opt-item">
+        <div class="opt-labels">
+          <div class="opt-label-main">Page size</div>
+          <div class="opt-label-sub">Output PDF dimensions</div>
+        </div>
+        <div class="md-select-wrap">
+          <select class="md-select" id="pageSize">
+            <option value="a4">A4  (210 × 297 mm)</option>
+            <option value="a3">A3  (297 × 420 mm)</option>
+            <option value="a2">A2  (420 × 594 mm)</option>
+            <option value="a1">A1  (594 × 841 mm)</option>
+            <option value="letter">Letter (8.5 × 11 in)</option>
+            <option value="fit" selected>Fit to drawing</option>
+          </select>
+          <span class="material-symbols-rounded md-select-arrow">expand_more</span>
+        </div>
       </div>
-    </div>
 
-    <div class="opt-row">
-      <div class="opt-label">Line Color<span>Override pen colour</span></div>
-      <div class="color-row">
-        <input type="color" id="lineColor" value="#000000" />
-        <select id="colorMode">
-          <option value="black">Force Black</option>
-          <option value="custom">Custom Color</option>
-          <option value="pen">Per-Pen Colors</option>
-        </select>
+      <!-- Orientation -->
+      <div class="opt-item">
+        <div class="opt-labels">
+          <div class="opt-label-main">Orientation</div>
+          <div class="opt-label-sub">Page layout direction</div>
+        </div>
+        <div class="md-segmented" id="orientSeg">
+          <button class="md-seg-btn active" data-v="auto">
+            <span class="material-symbols-rounded">check</span>Auto
+          </button>
+          <button class="md-seg-btn" data-v="portrait">
+            <span class="material-symbols-rounded">check</span>Portrait
+          </button>
+          <button class="md-seg-btn" data-v="landscape">
+            <span class="material-symbols-rounded">check</span>Landscape
+          </button>
+        </div>
       </div>
-    </div>
 
-    <div class="opt-row">
-      <div class="opt-label">Line Weight<span>Stroke multiplier</span></div>
-      <select id="lineWeight">
-        <option value="0.5">Thin (0.5×)</option>
-        <option value="1" selected>Normal (1×)</option>
-        <option value="1.5">Medium (1.5×)</option>
-        <option value="2">Thick (2×)</option>
-      </select>
-    </div>
+      <!-- Line colour -->
+      <div class="opt-item">
+        <div class="opt-labels">
+          <div class="opt-label-main">Line colour</div>
+          <div class="opt-label-sub">Stroke colour override</div>
+        </div>
+        <div class="color-controls">
+          <input type="color" class="md-color-swatch" id="lineColor" value="#000000" />
+          <div class="md-select-wrap">
+            <select class="md-select" id="colorMode" style="min-width:160px">
+              <option value="black">Force black</option>
+              <option value="custom">Custom colour</option>
+              <option value="pen">Per-pen colours</option>
+            </select>
+            <span class="material-symbols-rounded md-select-arrow">expand_more</span>
+          </div>
+        </div>
+      </div>
 
+      <!-- Line weight -->
+      <div class="opt-item">
+        <div class="opt-labels">
+          <div class="opt-label-main">Line weight</div>
+          <div class="opt-label-sub">Stroke thickness multiplier</div>
+        </div>
+        <div class="md-select-wrap">
+          <select class="md-select" id="lineWeight">
+            <option value="0.5">Thin  (0.5×)</option>
+            <option value="1" selected>Normal (1×)</option>
+            <option value="1.5">Medium (1.5×)</option>
+            <option value="2">Thick  (2×)</option>
+          </select>
+          <span class="material-symbols-rounded md-select-arrow">expand_more</span>
+        </div>
+      </div>
+
+    </div>
   </div>
 
-  <!-- Error -->
-  <div class="error-box" id="errorBox"></div>
+  <!-- Error banner -->
+  <div class="error-banner" id="errorBox">
+    <span class="material-symbols-rounded">error</span>
+    <span id="errorText"></span>
+  </div>
 
-  <!-- Convert -->
-  <button class="btn-convert" id="btnConvert">Convert to PDF</button>
+  <!-- Convert button -->
+  <div class="convert-row" id="convertRow">
+    <button class="md-btn-filled" id="btnConvert">
+      <span class="material-symbols-rounded">picture_as_pdf</span>
+      Convert to PDF
+    </button>
+  </div>
 
   <!-- Progress -->
-  <div class="progress-wrap" id="progressWrap">
-    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
-    <div class="progress-label" id="progressLabel">Parsing HPGL…</div>
+  <div class="progress-card" id="progressWrap">
+    <div class="progress-label-row">
+      <span class="progress-step" id="progressLabel">Parsing HPGL…</span>
+      <span class="progress-pct" id="progressPct">0%</span>
+    </div>
+    <div class="md-linear-progress">
+      <div class="md-linear-track" id="progressFill"></div>
+    </div>
   </div>
 
   <!-- Preview -->
-  <div class="preview-wrap" id="previewWrap">
-    <div class="preview-header">
-      <div class="preview-title">Preview</div>
-      <button class="btn-dl" id="btnDownload">⬇ Download PDF</button>
+  <div class="preview-card" id="previewWrap">
+    <div class="preview-toolbar">
+      <div class="preview-toolbar-title">
+        <span class="material-symbols-rounded">preview</span>
+        Preview
+      </div>
+      <button class="md-btn-tonal" id="btnDownload">
+        <span class="material-symbols-rounded">download</span>
+        Download PDF
+      </button>
     </div>
-    <canvas id="previewCanvas"></canvas>
+    <div class="preview-canvas-wrap">
+      <canvas id="previewCanvas"></canvas>
+    </div>
   </div>
 
-  <footer>
-    All processing happens locally in your browser.<br>
-    Supports IN, SP, PU, PD, PW, VS, LT, SC, IP, RO commands.
+  <!-- Footer -->
+  <footer class="page-footer">
+    <div class="footer-row">
+      <span class="material-symbols-rounded">lock</span>
+      <span>All processing is local — no data leaves your device</span>
+    </div>
+    <div class="footer-sep"></div>
+    <div class="footer-row">
+      <span>Built with</span>
+      <a href="https://claude.ai" target="_blank" rel="noopener">Claude</a>
+      <div class="footer-divider"></div>
+      <span>Hosted on</span>
+      <a href="https://workers.cloudflare.com" target="_blank" rel="noopener">Cloudflare Workers</a>
+    </div>
   </footer>
 
-</div>
+</main>
 
 <script>
 // ─── State ───────────────────────────────────────────────────────────────────
@@ -531,13 +939,12 @@ let currentFile = null;
 let pdfBlob = null;
 let orientation = 'auto';
 
-// Per-pen default colors (classic HPGL pen assignments)
 const PEN_COLORS = {
   1: '#000000', 2: '#FF0000', 3: '#00AA00', 4: '#0000FF',
   5: '#FF00FF', 6: '#00AAAA', 7: '#FFAA00', 8: '#888888',
 };
 
-// ─── DOM refs ─────────────────────────────────────────────────────────────────
+// ─── DOM ─────────────────────────────────────────────────────────────────────
 const dropzone     = document.getElementById('dropzone');
 const fileInput    = document.getElementById('fileInput');
 const fileInfo     = document.getElementById('fileInfo');
@@ -545,20 +952,23 @@ const fileName     = document.getElementById('fileName');
 const fileSize     = document.getElementById('fileSize');
 const btnRemove    = document.getElementById('btnRemove');
 const options      = document.getElementById('options');
+const convertRow   = document.getElementById('convertRow');
 const btnConvert   = document.getElementById('btnConvert');
 const progressWrap = document.getElementById('progressWrap');
 const progressFill = document.getElementById('progressFill');
 const progressLabel= document.getElementById('progressLabel');
+const progressPct  = document.getElementById('progressPct');
 const previewWrap  = document.getElementById('previewWrap');
 const previewCanvas= document.getElementById('previewCanvas');
 const btnDownload  = document.getElementById('btnDownload');
 const errorBox     = document.getElementById('errorBox');
+const errorText    = document.getElementById('errorText');
 const colorPicker  = document.getElementById('lineColor');
 const colorMode    = document.getElementById('colorMode');
 
 // ─── Drag & Drop ─────────────────────────────────────────────────────────────
-dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
-dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+dropzone.addEventListener('dragover',  e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+dropzone.addEventListener('dragleave', ()  => dropzone.classList.remove('drag-over'));
 dropzone.addEventListener('drop', e => {
   e.preventDefault();
   dropzone.classList.remove('drag-over');
@@ -574,11 +984,10 @@ function loadFile(f) {
   fileSize.textContent = formatBytes(f.size) + ' · ' + f.name.split('.').pop().toUpperCase();
   fileInfo.classList.add('visible');
   options.classList.add('visible');
-  btnConvert.classList.add('visible');
+  convertRow.classList.add('visible');
   previewWrap.classList.remove('visible');
-  hideError();
-  setProgress(0, '');
   progressWrap.classList.remove('visible');
+  hideError();
 }
 
 btnRemove.addEventListener('click', () => {
@@ -586,27 +995,28 @@ btnRemove.addEventListener('click', () => {
   fileInput.value = '';
   fileInfo.classList.remove('visible');
   options.classList.remove('visible');
-  btnConvert.classList.remove('visible');
+  convertRow.classList.remove('visible');
   previewWrap.classList.remove('visible');
   progressWrap.classList.remove('visible');
   hideError();
 });
 
-// ─── Orientation segment ──────────────────────────────────────────────────────
-document.getElementById('orientSeg').querySelectorAll('button').forEach(btn => {
+// ─── Orientation segmented button ────────────────────────────────────────────
+document.getElementById('orientSeg').querySelectorAll('.md-seg-btn').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.getElementById('orientSeg').querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    document.getElementById('orientSeg').querySelectorAll('.md-seg-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     orientation = btn.dataset.v;
   });
 });
 
-// ─── Color mode toggle ────────────────────────────────────────────────────────
+// ─── Colour mode ─────────────────────────────────────────────────────────────
 colorMode.addEventListener('change', () => {
-  colorPicker.style.opacity = colorMode.value === 'custom' ? '1' : '0.3';
-  colorPicker.style.pointerEvents = colorMode.value === 'custom' ? 'auto' : 'none';
+  const isCustom = colorMode.value === 'custom';
+  colorPicker.style.opacity = isCustom ? '1' : '0.35';
+  colorPicker.style.pointerEvents = isCustom ? 'auto' : 'none';
 });
-colorPicker.style.opacity = '0.3';
+colorPicker.style.opacity = '0.35';
 colorPicker.style.pointerEvents = 'none';
 
 // ─── Convert ─────────────────────────────────────────────────────────────────
@@ -622,15 +1032,14 @@ btnConvert.addEventListener('click', async () => {
     const text = await readFileText(currentFile);
     setProgress(20, 'Parsing HPGL commands…');
     const { paths, bounds } = parseHPGL(text);
-    setProgress(55, 'Rendering drawing…');
+    setProgress(55, 'Rendering preview…');
     await sleep(10);
-    const { canvas, scaleX, scaleY, offsetX, offsetY, pageW, pageH } = renderToCanvas(paths, bounds);
+    const { canvas } = renderToCanvas(paths, bounds);
     setProgress(75, 'Building PDF…');
     await sleep(10);
-    const blob = await buildPDF(paths, bounds);
-    pdfBlob = blob;
+    pdfBlob = await buildPDF(paths, bounds);
     setProgress(100, 'Done!');
-    await sleep(200);
+    await sleep(250);
     progressWrap.classList.remove('visible');
 
     // Show preview
@@ -639,8 +1048,9 @@ btnConvert.addEventListener('click', async () => {
     previewCanvas.height = canvas.height;
     ctx.drawImage(canvas, 0, 0);
     previewWrap.classList.add('visible');
+    previewWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (err) {
-    showError('Error: ' + err.message);
+    showError(err.message);
     progressWrap.classList.remove('visible');
     console.error(err);
   }
@@ -659,7 +1069,6 @@ btnDownload.addEventListener('click', () => {
 
 // ─── HPGL Parser ─────────────────────────────────────────────────────────────
 function parseHPGL(src) {
-  // Normalise: handle both "PD x y;" and "PDx y;"
   const text = src.replace(/\r/g, '').replace(/\n/g, ' ');
   const paths = [];
   let curPath = null;
@@ -669,8 +1078,6 @@ function parseHPGL(src) {
   let penWidths = {};
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
 
-  // Tokenise into command+args chunks
-  // Commands end at the next uppercase letter pair or semicolon
   const re = /([A-Z]{2})\s*([^;A-Z]*)/g;
   let m;
   while ((m = re.exec(text)) !== null) {
@@ -679,32 +1086,27 @@ function parseHPGL(src) {
     const nums = args.length ? args.split(/[\s,]+/).map(Number).filter(v => !isNaN(v)) : [];
 
     switch (cmd) {
-      case 'SP': // Select Pen — pen 0 means park pen (lift)
+      case 'SP':
         activePen = nums[0] || 0;
         if (activePen === 0) { penDown = false; curPath = null; }
         break;
 
-      case 'PW': // Pen Width
+      case 'PW':
         if (nums.length >= 1) penWidths[nums[1] !== undefined ? nums[1] : activePen] = nums[0];
         break;
 
-      case 'PU': // Pen Up — always break the current path
+      case 'PU':
         penDown = false;
         curPath = null;
-        // PU can also carry coordinates to move to
         if (nums.length >= 2) {
-          for (let i = 0; i + 1 < nums.length; i += 2) {
-            cx = nums[i]; cy = nums[i + 1];
-          }
+          for (let i = 0; i + 1 < nums.length; i += 2) { cx = nums[i]; cy = nums[i + 1]; }
         }
         break;
 
-      case 'PD': { // Pen Down — start a new path segment from current position
+      case 'PD': {
         penDown = true;
-        // Always start a fresh path anchored at the current pen position
         curPath = { pen: activePen, points: [{ x: cx, y: cy }] };
         paths.push(curPath);
-        // PD can carry immediate coordinate pairs to draw to
         if (nums.length >= 2) {
           for (let i = 0; i + 1 < nums.length; i += 2) {
             cx = nums[i]; cy = nums[i + 1];
@@ -716,8 +1118,8 @@ function parseHPGL(src) {
         break;
       }
 
-      case 'PA': // Plot Absolute
-      case 'PR': { // Plot Relative
+      case 'PA':
+      case 'PR': {
         if (nums.length >= 2) {
           for (let i = 0; i + 1 < nums.length; i += 2) {
             if (cmd === 'PR') { cx += nums[i]; cy += nums[i + 1]; }
@@ -733,20 +1135,18 @@ function parseHPGL(src) {
         break;
       }
 
-      case 'LT': // Line Type — always ends current stroke; next PD starts fresh
+      case 'LT':
         curPath = null;
         penDown = false;
         break;
 
-      case 'IN': // Initialize
+      case 'IN':
         break;
     }
   }
 
-  // Fallback bounds
   if (!isFinite(minX)) { minX = 0; minY = 0; maxX = 10000; maxY = 10000; }
 
-  // Recollect bounds from all paths (catches PD-carried coords)
   paths.forEach(p => p.points.forEach(pt => {
     if (pt.x < minX) minX = pt.x; if (pt.x > maxX) maxX = pt.x;
     if (pt.y < minY) minY = pt.y; if (pt.y > maxY) maxY = pt.y;
@@ -759,9 +1159,8 @@ function parseHPGL(src) {
 function renderToCanvas(paths, bounds) {
   const MARGIN = 20;
   const MAX_W  = 1200;
-
-  const dwg_w = bounds.maxX - bounds.minX || 1;
-  const dwg_h = bounds.maxY - bounds.minY || 1;
+  const dwg_w  = bounds.maxX - bounds.minX || 1;
+  const dwg_h  = bounds.maxY - bounds.minY || 1;
   const aspect = dwg_w / dwg_h;
 
   let cw, ch;
@@ -778,10 +1177,9 @@ function renderToCanvas(paths, bounds) {
   const scaleX = cw / dwg_w;
   const scaleY = ch / dwg_h;
   const weightMul = parseFloat(document.getElementById('lineWeight').value);
-  const cMode = document.getElementById('colorMode').value;
-
+  const cMode = colorMode.value;
   const toX = x => (x - bounds.minX) * scaleX + MARGIN;
-  const toY = y => ch - (y - bounds.minY) * scaleY + MARGIN; // flip Y
+  const toY = y => ch - (y - bounds.minY) * scaleY + MARGIN;
 
   for (const path of paths) {
     if (path.points.length < 2) continue;
@@ -790,69 +1188,46 @@ function renderToCanvas(paths, bounds) {
     for (let i = 1; i < path.points.length; i++) {
       ctx.lineTo(toX(path.points[i].x), toY(path.points[i].y));
     }
-    if (cMode === 'pen') {
-      ctx.strokeStyle = PEN_COLORS[path.pen] || '#000000';
-    } else if (cMode === 'custom') {
-      ctx.strokeStyle = colorPicker.value;
-    } else {
-      ctx.strokeStyle = '#000000';
-    }
+    ctx.strokeStyle = cMode === 'pen' ? (PEN_COLORS[path.pen] || '#000000')
+                    : cMode === 'custom' ? colorPicker.value
+                    : '#000000';
     ctx.lineWidth = 0.8 * weightMul;
     ctx.lineCap  = 'round';
     ctx.lineJoin = 'round';
     ctx.stroke();
   }
 
-  return { canvas, scaleX, scaleY, offsetX: bounds.minX, offsetY: bounds.minY };
+  return { canvas };
 }
 
 // ─── PDF Build ────────────────────────────────────────────────────────────────
 async function buildPDF(paths, bounds) {
   const { jsPDF } = window.jspdf;
-
   const pageSizeOpt = document.getElementById('pageSize').value;
   const weightMul   = parseFloat(document.getElementById('lineWeight').value);
-  const cMode       = document.getElementById('colorMode').value;
-
+  const cMode       = colorMode.value;
   const dwg_w = bounds.maxX - bounds.minX || 1;
   const dwg_h = bounds.maxY - bounds.minY || 1;
-
-  // HPGL units are typically 25 units per mm (1016 units per inch / 40 units per mm)
-  // Standard: 40 plotter units = 1 mm
   const UNITS_PER_MM = 40;
 
   let pageW_mm, pageH_mm;
-
   if (pageSizeOpt === 'fit') {
     pageW_mm = Math.ceil(dwg_w / UNITS_PER_MM) + 20;
     pageH_mm = Math.ceil(dwg_h / UNITS_PER_MM) + 20;
   } else {
     const sizes = {
-      a4: [210, 297], a3: [297, 420], a2: [420, 594], a1: [594, 841],
-      letter: [215.9, 279.4],
+      a4: [210, 297], a3: [297, 420], a2: [420, 594], a1: [594, 841], letter: [215.9, 279.4],
     };
     [pageW_mm, pageH_mm] = sizes[pageSizeOpt];
   }
 
-  // Determine orientation
   let ori = orientation;
-  if (ori === 'auto') {
-    ori = dwg_w >= dwg_h ? 'landscape' : 'portrait';
-  }
-  if (ori === 'landscape' && pageW_mm < pageH_mm) {
-    [pageW_mm, pageH_mm] = [pageH_mm, pageW_mm];
-  }
-  if (ori === 'portrait' && pageW_mm > pageH_mm) {
-    [pageW_mm, pageH_mm] = [pageH_mm, pageW_mm];
-  }
+  if (ori === 'auto') ori = dwg_w >= dwg_h ? 'landscape' : 'portrait';
+  if (ori === 'landscape' && pageW_mm < pageH_mm) [pageW_mm, pageH_mm] = [pageH_mm, pageW_mm];
+  if (ori === 'portrait'  && pageW_mm > pageH_mm) [pageW_mm, pageH_mm] = [pageH_mm, pageW_mm];
 
   const MARGIN_MM = 10;
-  const usableW = pageW_mm - MARGIN_MM * 2;
-  const usableH = pageH_mm - MARGIN_MM * 2;
-
-  const scaleX = usableW / dwg_w;
-  const scaleY = usableH / dwg_h;
-  const scale  = Math.min(scaleX, scaleY);
+  const scale = Math.min((pageW_mm - MARGIN_MM * 2) / dwg_w, (pageH_mm - MARGIN_MM * 2) / dwg_h);
 
   const pdf = new jsPDF({
     orientation: pageW_mm >= pageH_mm ? 'landscape' : 'portrait',
@@ -861,34 +1236,26 @@ async function buildPDF(paths, bounds) {
   });
 
   const toX = x => (x - bounds.minX) * scale + MARGIN_MM;
-  const toY = y => pageH_mm - ((y - bounds.minY) * scale + MARGIN_MM); // flip Y (HPGL Y-up -> PDF Y-down)
+  const toY = y => pageH_mm - ((y - bounds.minY) * scale + MARGIN_MM);
 
   pdf.setLineWidth(0.18 * weightMul);
   pdf.setLineCap('round');
   pdf.setLineJoin('round');
 
-  // Use explicit moveTo/lineTo/stroke instead of pdf.lines().
-  // pdf.lines() in jsPDF 2.x leaves the path open between calls, which
-  // causes the renderer to connect the end of one segment to the start of
-  // the next with a diagonal line across the drawing.
   let lastR = -1, lastG = -1, lastB = -1;
 
   for (const seg of paths) {
     if (seg.points.length < 2) continue;
 
     let r = 0, g = 0, b = 0;
-    if (cMode === 'pen') {
-      [r, g, b] = hexToRgb(PEN_COLORS[seg.pen] || '#000000');
-    } else if (cMode === 'custom') {
-      [r, g, b] = hexToRgb(colorPicker.value);
-    }
+    if (cMode === 'pen')    [r, g, b] = hexToRgb(PEN_COLORS[seg.pen] || '#000000');
+    else if (cMode === 'custom') [r, g, b] = hexToRgb(colorPicker.value);
+
     if (r !== lastR || g !== lastG || b !== lastB) {
       pdf.setDrawColor(r, g, b);
       lastR = r; lastG = g; lastB = b;
     }
 
-    // Each segment is an isolated subpath: moveTo starts it, stroke() ends and
-    // clears it so nothing bleeds into the next segment.
     pdf.moveTo(toX(seg.points[0].x), toY(seg.points[0].y));
     for (let i = 1; i < seg.points.length; i++) {
       pdf.lineTo(toX(seg.points[i].x), toY(seg.points[i].y));
@@ -901,18 +1268,13 @@ async function buildPDF(paths, bounds) {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function hexToRgb(hex) {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return [r, g, b];
+  return [parseInt(hex.slice(1,3),16), parseInt(hex.slice(3,5),16), parseInt(hex.slice(5,7),16)];
 }
-
 function formatBytes(n) {
   if (n < 1024) return n + ' B';
-  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
-  return (n / (1024 * 1024)).toFixed(1) + ' MB';
+  if (n < 1048576) return (n/1024).toFixed(1) + ' KB';
+  return (n/1048576).toFixed(1) + ' MB';
 }
-
 function readFileText(f) {
   return new Promise((res, rej) => {
     const fr = new FileReader();
@@ -921,22 +1283,34 @@ function readFileText(f) {
     fr.readAsText(f);
   });
 }
-
 function setProgress(pct, label) {
   progressFill.style.width = pct + '%';
+  progressPct.textContent  = pct + '%';
   if (label) progressLabel.textContent = label;
 }
-
 function showError(msg) {
-  errorBox.textContent = msg;
+  errorText.textContent = msg;
   errorBox.classList.add('visible');
 }
-
 function hideError() {
   errorBox.classList.remove('visible');
 }
-
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ─── Theme toggle ─────────────────────────────────────────────────────────────
+const themeToggle = document.getElementById('themeToggle');
+const themeIcon   = document.getElementById('themeIcon');
+
+// Respect system preference on first load
+if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+  document.body.classList.add('light');
+  themeIcon.textContent = 'dark_mode';
+}
+
+themeToggle.addEventListener('click', () => {
+  const isLight = document.body.classList.toggle('light');
+  themeIcon.textContent = isLight ? 'dark_mode' : 'light_mode';
+});
 </script>
 </body>
 </html>
